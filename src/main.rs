@@ -12,14 +12,14 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn usage() -> ! {
   eprintln!(
-    "vmd — fast native viewer for markdown and JSON\n\
+    "vmd — fast native viewer for markdown, DOCX and JSON\n\
          \n\
-         usage: vmd [flags] <file[.md|.json|.jsonc|.json5][#anchor] | ->\n\
+         usage: vmd [flags] <file[.md|.docx|.json|.jsonc|.json5][#anchor] | ->\n\
          \n\
          flags:\n\
          \x20\x20--watch        reload the file on disk changes\n\
          \x20\x20--json         force JSON mode (skip extension/content sniff)\n\
-         \x20\x20--licenses     print bundled font licenses (SIL OFL 1.1)\n\
+         \x20\x20--licenses     print project, font and dependency licenses\n\
          \x20\x20--trace        print timing breakdown (also: VMD_TRACE=1)\n\
          \x20\x20-h, --help     this message\n\
          \n\
@@ -88,11 +88,11 @@ fn main() -> ExitCode {
     }
     (buf, String::from("stdin"), None, None, None, false)
   } else if let Some(arg) = path {
-    // Split off `#anchor` from the path arg before touching the
-    // filesystem. `vmd file.md#section` opens the file and scrolls
-    // to the matching heading.
+    // Prefer a literal filename containing # over a heading anchor.
     let (path_str, anchor) = match arg.rsplit_once('#') {
-      Some((p, a)) if !a.is_empty() => (p.to_string(), Some(a.to_string())),
+      Some((p, a)) if !a.is_empty() && !Path::new(&arg).is_file() => {
+        (p.to_string(), Some(a.to_string()))
+      }
       _ => (arg, None),
     };
     let p = match std::fs::canonicalize(&path_str) {
@@ -102,6 +102,15 @@ fn main() -> ExitCode {
         return ExitCode::from(1);
       }
     };
+    if !force_json
+      && Path::new(&path_str)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("docx"))
+    {
+      let title = file_title(&p);
+      vmd::run_docx(p, title, watch, anchor);
+      return ExitCode::SUCCESS;
+    }
     let body = match std::fs::read_to_string(&p) {
       Ok(s) => s,
       Err(e) => {

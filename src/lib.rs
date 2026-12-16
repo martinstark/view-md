@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod doc;
+mod docx;
 pub mod highlight;
 pub mod images;
 pub mod inline;
@@ -69,6 +70,39 @@ pub fn run(
   anchor: Option<String>,
   json_mode: bool,
 ) {
+  run_with_loader(title, watch_path, base_dir, anchor, json_mode, move || {
+    build_doc(&source, json_mode).map(|doc| (doc, None))
+  });
+}
+
+/// Display a pre-parsed document using the native read-only viewer.
+pub fn run_doc(doc: Doc, title: String, base_dir: Option<PathBuf>) {
+  run_with_loader(title, None, base_dir, None, false, move || Ok((doc, None)));
+}
+
+pub fn run_docx(path: PathBuf, title: String, watch: bool, anchor: Option<String>) {
+  run_with_loader(
+    title,
+    watch.then(|| path.clone()),
+    None,
+    anchor,
+    false,
+    move || {
+      docx::load(&path)
+        .map(|(doc, media)| (doc, Some(media)))
+        .map_err(|e| e.to_string())
+    },
+  );
+}
+
+fn run_with_loader(
+  title: String,
+  watch_path: Option<PathBuf>,
+  base_dir: Option<PathBuf>,
+  anchor: Option<String>,
+  json_mode: bool,
+  load: impl FnOnce() -> Result<(Doc, Option<docx::Media>), String>,
+) {
   crate::trace!("run_start");
 
   // Build worker FontSystems on a background thread so the ~1ms cost
@@ -82,13 +116,14 @@ pub fn run(
   let fs = crate::text::build_font_system();
   crate::trace!("fontsystem_ready");
 
-  let doc = match build_doc(&source, json_mode) {
+  let (doc, docx_media) = match load() {
     Ok(d) => d,
     Err(msg) => {
       eprintln!("vmd: {title}: {msg}");
       std::process::exit(1);
     }
   };
+  let base_dir = docx_media.as_ref().and_then(docx::Media::path).or(base_dir);
   crate::trace!("doc_parsed");
 
   // Image dimensions need to be known before layout so that block-image
@@ -249,6 +284,7 @@ pub fn run(
     watch_path,
     base_dir,
     json_mode,
+    docx_media,
     pending_anchor: anchor,
     images: images.clone(),
     doc: Doc { blocks: Vec::new() },

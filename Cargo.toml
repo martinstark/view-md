@@ -1,7 +1,7 @@
 [package]
 name = "vmd"
 version = "0.2.0"
-description = "Fast, native viewer for markdown and JSON."
+description = "Fast, native viewer for markdown, DOCX and JSON."
 edition = "2024"
 rust-version = "1.93"
 license = "MIT OR Apache-2.0"
@@ -25,6 +25,9 @@ name = "vmd"
 path = "src/main.rs"
 
 [dependencies]
+zip = { version = "4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+roxmltree = "0.21"
+tempfile = "3"
 winit = "0.30"
 softbuffer = "0.4"
 tiny-skia = "0.12"

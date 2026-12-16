@@ -71,6 +71,8 @@ pub struct App {
   /// the reload path to re-format with the same parser instead of
   /// falling through to pulldown-cmark.
   pub json_mode: bool,
+  /// Present for DOCX even when the document contains no pictures.
+  pub(crate) docx_media: Option<crate::docx::Media>,
   /// Heading anchor parsed from `vmd file.md#section`. Consumed once,
   /// after the first relayout, by `apply_pending_anchor()`. `None` if
   /// the user didn't supply one or after it's been applied.
@@ -926,6 +928,18 @@ impl App {
     let Some(path) = self.watch_path.as_ref() else {
       return;
     };
+    if self.docx_media.is_some() {
+      match crate::docx::load(path) {
+        Ok((doc, media)) => {
+          self.base_dir = media.path();
+          self.docx_media = Some(media);
+          self.images = Arc::new(crate::images::ImageStore::new());
+          self.replace_document(doc);
+        }
+        Err(e) => eprintln!("vmd: reload: {e}"),
+      }
+      return;
+    }
     let source = match std::fs::read_to_string(path) {
       Ok(s) => s,
       Err(_) => return,
@@ -978,12 +992,15 @@ impl App {
     // until the next save. First-load errors go through `vmd::run` and
     // exit before the App ever runs.
     match crate::build_doc(&source, self.json_mode) {
-      Ok(d) => self.doc = d,
+      Ok(d) => self.replace_document(d),
       Err(msg) => {
         eprintln!("vmd: reload: {msg}");
-        return;
       }
     }
+  }
+
+  fn replace_document(&mut self, doc: Doc) {
+    self.doc = doc;
     self.selection = None;
     // Reload reflows the doc; captured hint badge positions are
     // referenced to the old layout, so close before we relayout.

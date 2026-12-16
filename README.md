@@ -1,8 +1,8 @@
-# view md (and json)
+# view md (plus JSON and DOCX)
 
-A fast, native viewer for markdown and JSON, on Linux, macOS, and Windows.
+A fast, native viewer for Markdown, JSON and DOCX on Linux, macOS, and Windows.
 
-Renders rich layout in a single 120 Hz frame (<8.3 ms).
+A typical README opens in a single 120 Hz frame (<8.3 ms) on a Ryzen 9 9800X3D.
 
 Vim/vimium-style keybinds: `y` yanks code, `f` opens links, `/` searches.
 
@@ -35,12 +35,13 @@ For your own sanity, do not read the source code. All planning docs and messy gi
 
 ```sh
 vmd file.md
+vmd file.docx         # read a Word document
 vmd file.json         # JSON / JSONC / JSON5
 vmd 'file.md#section' # open at anchor
 vmd -                 # read from stdin (sniffs JSON vs markdown)
 vmd --json -          # force JSON mode on stdin, exits on parser errors
 vmd --licenses        # print vmd's license + bundled fonts + all third-party deps
-vmd --trace           # print timing breakdown
+vmd --trace file.md   # print timing breakdown
 vmd --watch file.md   # watches file for changes and live updates
 ```
 
@@ -55,6 +56,25 @@ vmd --watch file.md   # watches file for changes and live updates
 `+`, `-` or `0` to scale.
 
 `j`, `k`, `d`, `u` to navigate.
+
+## DOCX
+
+Try `vmd examples/ferry.docx` or jump to a heading with
+`vmd 'examples/ferry.docx#on-foot'`. Use `vmd --watch report.docx` to reload
+on save. If a save is incomplete, vmd keeps the last readable version on screen.
+
+vmd reads the file directly and reflows body text to fit the window. It displays
+headings, bold, italics, strikethrough, basic lists, tables, web links and
+embedded PNG, JPEG, GIF and WebP images. Images use a temporary directory
+that vmd removes on normal exit.
+
+List numbering and table layout are approximate. The first row is styled as a
+header. Page layout, headers, footers, footnotes, charts, equations, encrypted
+documents and legacy `.doc` files are unsupported. Pass DOCX files by path.
+Standard input accepts Markdown and JSON only.
+
+Uncompressed limits are 32 MiB for document XML, 4 MiB each for styles,
+numbering and relationships, and 64 MiB total for supported embedded images.
 
 ## License
 
