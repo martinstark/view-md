@@ -3,6 +3,7 @@
 pub mod app;
 pub mod doc;
 mod docx;
+mod grid;
 pub mod highlight;
 pub mod images;
 pub mod inline;
@@ -70,18 +71,27 @@ pub fn run(
   anchor: Option<String>,
   json_mode: bool,
 ) {
-  run_with_loader(title, watch_path, base_dir, anchor, json_mode, move || {
-    build_doc(&source, json_mode).map(|doc| (doc, None))
-  });
+  run_with_loader(
+    None,
+    title,
+    watch_path,
+    base_dir,
+    anchor,
+    json_mode,
+    move || build_doc(&source, json_mode).map(|doc| (doc, None)),
+  );
 }
 
 /// Display a pre-parsed document using the native read-only viewer.
 pub fn run_doc(doc: Doc, title: String, base_dir: Option<PathBuf>) {
-  run_with_loader(title, None, base_dir, None, false, move || Ok((doc, None)));
+  run_with_loader(None, title, None, base_dir, None, false, move || {
+    Ok((doc, None))
+  });
 }
 
 pub fn run_docx(path: PathBuf, title: String, watch: bool, anchor: Option<String>) {
   run_with_loader(
+    None,
     title,
     watch.then(|| path.clone()),
     None,
@@ -95,7 +105,24 @@ pub fn run_docx(path: PathBuf, title: String, watch: bool, anchor: Option<String
   );
 }
 
+pub fn run_grid(path: PathBuf, title: String, watch: bool, sep: u8) {
+  let grid = grid::Grid::open(&path, sep).unwrap_or_else(|e| {
+    eprintln!("vmd: {title}: {e}");
+    std::process::exit(1)
+  });
+  run_with_loader(
+    Some(grid),
+    title,
+    watch.then_some(path),
+    None,
+    None,
+    false,
+    || Ok((Doc { blocks: vec![] }, None)),
+  );
+}
+
 fn run_with_loader(
+  grid: Option<grid::Grid>,
   title: String,
   watch_path: Option<PathBuf>,
   base_dir: Option<PathBuf>,
@@ -173,18 +200,19 @@ fn run_with_loader(
   // after first paint, and `App::relayout` auto-promotes if the flag is
   // already set (saves the entire second pass on no-code/fast-precompute
   // docs like README).
-  let highlight_ready = Arc::new(AtomicBool::new(false));
-  let ready_for_thread = highlight_ready.clone();
-  std::thread::spawn(move || {
-    crate::trace!("syntect_warm_start");
-    let _ = crate::highlight::syntaxes();
-    let _ = crate::highlight::themes();
-    crate::trace!("syntect_defaults_ready");
-    crate::highlight::precompute(code_blocks, dark);
-    crate::trace!("syntect_precompute_done");
-    ready_for_thread.store(true, Ordering::Release);
-  });
-
+  let highlight_ready = Arc::new(AtomicBool::new(grid.is_some()));
+  if grid.is_none() {
+    let ready_for_thread = highlight_ready.clone();
+    std::thread::spawn(move || {
+      crate::trace!("syntect_warm_start");
+      let _ = crate::highlight::syntaxes();
+      let _ = crate::highlight::themes();
+      crate::trace!("syntect_defaults_ready");
+      crate::highlight::precompute(code_blocks, dark);
+      crate::trace!("syntect_precompute_done");
+      ready_for_thread.store(true, Ordering::Release);
+    });
+  }
   let layout_workers = workers_handle.join().expect("layout workers build");
   crate::trace!("layout_workers_ready");
 
@@ -284,6 +312,7 @@ fn run_with_loader(
     watch_path,
     base_dir,
     json_mode,
+    grid,
     docx_media,
     pending_anchor: anchor,
     images: images.clone(),

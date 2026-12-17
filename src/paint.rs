@@ -179,7 +179,7 @@ impl<'a> Frame<'a> {
 }
 
 #[inline]
-fn sk_to_argb(c: SkColor) -> u32 {
+pub(crate) fn sk_to_argb(c: SkColor) -> u32 {
   let r = (c.red() * 255.0) as u32;
   let g = (c.green() * 255.0) as u32;
   let b = (c.blue() * 255.0) as u32;
@@ -199,7 +199,7 @@ fn sk_to_rgba(c: SkColor) -> (u32, u8) {
 }
 
 #[inline]
-fn ct_to_argb(c: Color) -> u32 {
+pub(crate) fn ct_to_argb(c: Color) -> u32 {
   ((c.r() as u32) << 16) | ((c.g() as u32) << 8) | (c.b() as u32)
 }
 
@@ -546,7 +546,7 @@ impl Painter {
     }
   }
 
-  pub fn paint_help_overlay(&mut self, frame: &mut Frame, theme: &Theme, scale: f32) {
+  pub fn paint_help_overlay(&mut self, frame: &mut Frame, theme: &Theme, scale: f32, grid: bool) {
     // Dim the doc behind. Translucent black via alpha-composite — too
     // visible to skip the alpha math, so go through the scratch-pixmap
     // path the same way other AA fills do.
@@ -558,23 +558,47 @@ impl Painter {
     };
     frame.composite_pixmap(0, 0, &scrim_pm);
 
-    let entries: &[(&str, &str)] = &[
-      ("q / Esc", "quit"),
-      ("t", "toggle theme"),
-      ("+ / -", "zoom in / out"),
-      ("0", "reset zoom"),
-      ("j / k", "line down / up"),
-      ("d / u", "half page down / up"),
-      ("Space / b", "full page down / up"),
-      ("g / G", "top / bottom"),
-      ("] / [", "next / prev heading"),
-      ("} / {", "next / prev block"),
-      ("y", "yank visible code block"),
-      ("/", "search; Enter cycles, Esc closes"),
-      ("f", "hint mode (link / code / footnote)"),
-      ("?", "toggle this help"),
-    ];
-
+    let entries: &[(&str, &str)] = if grid {
+      &[
+        ("h / l  or  ← / →", "previous / next column"),
+        ("H / L", "half screen left / right"),
+        ("^ / $", "first / last column"),
+        ("Shift + wheel", "scroll horizontally"),
+        ("j / k  or  ↓ / ↑", "next / previous row"),
+        ("d / u   Space / b", "half page or full page"),
+        ("g / G", "first / last row"),
+        ("Enter / Esc", "inspect cell / return"),
+        ("Ctrl+C", "copy selected cell"),
+        ("f", "copy by hint"),
+        ("/", "search, Enter for next"),
+        ("n", "toggle header row"),
+        ("p", "pin / unpin first column"),
+        ("s", "sort up / down / restore"),
+        ("t   + / - / 0", "theme and zoom"),
+        ("?   q", "help / quit"),
+      ]
+    } else {
+      &[
+        ("q / Esc", "quit"),
+        ("t", "toggle theme"),
+        ("+ / -", "zoom in / out"),
+        ("0", "reset zoom"),
+        ("j / k", "line down / up"),
+        ("d / u", "half page down / up"),
+        ("Space / b", "full page down / up"),
+        ("g / G", "top / bottom"),
+        ("] / [", "next / prev heading"),
+        ("} / {", "next / prev block"),
+        ("y", "yank visible code block"),
+        ("/", "search; Enter cycles, Esc closes"),
+        ("f", "hint mode (link / code / footnote)"),
+        ("?", "toggle this help"),
+      ]
+    };
+    let scale = scale
+      .min(frame.width as f32 / 428.)
+      .min(frame.height as f32 / (96. + entries.len() as f32 * 22.))
+      .max(0.1);
     let card_w = 420.0 * scale;
     let row_h = 22.0 * scale;
     let pad = 28.0 * scale;
@@ -619,7 +643,7 @@ impl Painter {
 
     let title = crate::layout::make_plain_buffer(
       &mut self.fs,
-      "KEYBINDS",
+      if grid { "CSV / TSV" } else { "KEYBINDS" },
       title_fs,
       title_lh,
       card_w - pad * 2.0,

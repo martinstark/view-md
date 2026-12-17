@@ -58,6 +58,7 @@ pub struct App {
   /// `None` on non-Wayland platforms.
   #[cfg(target_os = "linux")]
   pub wayland_clipboard: Option<smithay_clipboard::Clipboard>,
+  pub(crate) grid: Option<crate::grid::Grid>,
   pub title: String,
   /// Set when launched with `--watch <file>`. The watcher thread in
   /// `lib::spawn_watcher` posts `AppEvent::Reload` on disk changes,
@@ -359,6 +360,7 @@ impl ApplicationHandler<AppEvent> for App {
   fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
     let toast_deadline = self.toast.as_ref().map(|t| t.expires_at);
     let earliest = [
+      self.grid.as_ref().and_then(|g| g.deadline()),
       self.anim_next_deadline,
       self.empty_reload_deadline,
       toast_deadline,
@@ -540,11 +542,22 @@ impl ApplicationHandler<AppEvent> for App {
         if self.hint.is_some() {
           return;
         }
-        let dy = match delta {
-          MouseScrollDelta::LineDelta(_, y) => -y * WHEEL_LINE_SCALE,
-          MouseScrollDelta::PixelDelta(p) => -p.y as f32 * WHEEL_PIXEL_SCALE,
+        let (dx, dy) = match delta {
+          MouseScrollDelta::LineDelta(x, y) => (-x * WHEEL_LINE_SCALE, -y * WHEEL_LINE_SCALE),
+          MouseScrollDelta::PixelDelta(p) => (
+            -p.x as f32 * WHEEL_PIXEL_SCALE,
+            -p.y as f32 * WHEEL_PIXEL_SCALE,
+          ),
         };
-        self.scroll_by(dy);
+        if let Some(grid) = &mut self.grid {
+          if self.modifiers.state().shift_key() && dx == 0. {
+            grid.wheel(dy, 0.)
+          } else {
+            grid.wheel(dx, dy)
+          }
+        } else {
+          self.scroll_by(dy)
+        }
         self.request_redraw();
       }
       WindowEvent::CursorMoved { position, .. } => {
@@ -578,6 +591,11 @@ impl ApplicationHandler<AppEvent> for App {
           // user gets normal click semantics on the *next* press.
           if self.hint.is_some() {
             self.hint = None;
+            self.request_redraw();
+            return;
+          }
+          if let Some(grid) = &mut self.grid {
+            grid.click(self.cursor.x as f32, self.cursor.y as f32);
             self.request_redraw();
             return;
           }
@@ -643,7 +661,12 @@ impl App {
     if self.modifiers.state().control_key()
       && matches!(key.as_ref(), Key::Character("c") | Key::Character("C"))
     {
-      self.copy_selection();
+      if let Some(grid) = &self.grid {
+        self.set_clipboard(grid.value().to_owned());
+        self.show_toast(ToastKind::Copied, 10., 10., false);
+      } else {
+        self.copy_selection();
+      }
       return;
     }
     // Search captures all input while open: Esc closes, Enter advances
@@ -672,6 +695,12 @@ impl App {
         }
         _ => {}
       }
+      return;
+    }
+    if let Some(grid) = &mut self.grid
+      && grid.key(key.as_ref())
+    {
+      self.request_redraw();
       return;
     }
     match key.as_ref() {
@@ -928,6 +957,18 @@ impl App {
     let Some(path) = self.watch_path.as_ref() else {
       return;
     };
+    if let Some(grid) = &mut self.grid {
+      match grid.reload(path) {
+        Ok(()) => {
+          self.hint = None;
+          self.search = None;
+          self.toast = None;
+          self.request_redraw();
+        }
+        Err(e) => eprintln!("vmd: reload: {e}"),
+      }
+      return;
+    }
     if self.docx_media.is_some() {
       match crate::docx::load(path) {
         Ok((doc, media)) => {
@@ -1126,7 +1167,12 @@ impl App {
         self.request_redraw();
       }
       Key::Named(NamedKey::Enter) => {
-        self.advance_search_match();
+        if let (Some(grid), Some(state)) = (&mut self.grid, &self.search) {
+          grid.find(&state.query, true);
+          self.request_redraw();
+        } else {
+          self.advance_search_match();
+        }
       }
       Key::Named(NamedKey::Backspace) => {
         if let Some(s) = self.search.as_mut()
@@ -1159,6 +1205,11 @@ impl App {
     let Some(state) = self.search.as_mut() else {
       return;
     };
+    if let Some(grid) = &mut self.grid {
+      grid.find(&state.query, false);
+      self.request_redraw();
+      return;
+    }
     state.matches.clear();
     state.current = None;
     let q_lower = state.query.to_lowercase();
@@ -1274,7 +1325,7 @@ impl App {
     let scale = self.zoom * self.dpi_scale.max(1.0);
     let margin = HINT_MARGIN_PX * scale;
 
-    let mut targets: Vec<HintTarget> = Vec::new();
+    let mut targets = self.grid.as_ref().map(|g| g.hints()).unwrap_or_default();
     for block in &laid.blocks {
       // Block must at least overlap the viewport.
       if block.y + block.h <= viewport_top || block.y >= viewport_bottom {
@@ -1292,6 +1343,7 @@ impl App {
     let labels = build_hint_labels(targets.len(), HINT_ALPHABET);
     debug_assert_eq!(labels.len(), targets.len());
 
+    self.toast = None;
     self.hint = Some(HintState {
       targets,
       labels,
@@ -1813,7 +1865,15 @@ impl App {
     let mut buffer = surface.buffer_mut().expect("buffer_mut");
     let (fw, fh) = self.surface_size;
     let mut frame = Frame::new(&mut buffer, fw, fh);
-    if let Some(laid) = self.laid.as_ref() {
+    if let Some(grid) = &mut self.grid {
+      grid.paint(
+        &mut self.painter,
+        &mut frame,
+        &theme,
+        self.zoom * self.dpi_scale.max(1.),
+        self.search.as_ref().map(|s| s.query.as_str()),
+      );
+    } else if let Some(laid) = self.laid.as_ref() {
       let hits_view = hits_by_block.as_ref().map(|v| crate::paint::SearchHits {
         by_block: v.as_slice(),
       });
@@ -1860,7 +1920,9 @@ impl App {
         .painter
         .paint_toast(&mut frame, &theme, &t, self.scroll_y, overlay_scale);
     }
-    if let Some(s) = self.search.as_ref() {
+    if self.grid.is_none()
+      && let Some(s) = self.search.as_ref()
+    {
       self.painter.paint_search_overlay(
         &mut frame,
         &theme,
@@ -1873,7 +1935,7 @@ impl App {
     if self.help_visible {
       self
         .painter
-        .paint_help_overlay(&mut frame, &theme, overlay_scale);
+        .paint_help_overlay(&mut frame, &theme, overlay_scale, self.grid.is_some());
     }
 
     #[allow(clippy::drop_non_drop)]
@@ -2135,11 +2197,12 @@ pub const HINT_MARGIN_PX: f32 = 4.0;
 ///
 /// - If `n <= K` (`K = alphabet.len()`): single-letter labels from the
 ///   *front* of the alphabet (best ergonomics first).
-/// - Otherwise: pick `s` single-letter labels and `L = K - s` chord
+/// - Up to K² targets, pick `s` single-letter labels and `L = K - s` chord
 ///   leaders such that `s + L*K >= n`, maximizing `s` (more
 ///   single-letter labels = fewer keystrokes). Single-letter labels
 ///   come from the front; chord leaders from the back; chord suffixes
 ///   walk the full alphabet.
+/// - Larger grids use equal-length base-K labels.
 ///
 /// Closed form: `s = max(0, K*K - n) / (K - 1)` with the constraint
 /// that `s + (K - s) * K >= n`. Returns labels in document order, i.e.
@@ -2154,11 +2217,19 @@ pub fn build_hint_labels(n: usize, alphabet: &str) -> Vec<String> {
   if n <= k {
     return chars.iter().take(n).map(|c| c.to_string()).collect();
   }
-  // Cap at total chord capacity (k * k). Beyond that we'd need 3-char
-  // labels; skip — visible-targets count never realistically exceeds
-  // ~50 even on dense pages.
   let cap = k * k;
-  let n = n.min(cap);
+  if n > cap && k > 1 {
+    // A zoomed-out grid can have thousands of visible cells.
+    let digits = (n - 1).ilog(k) + 1;
+    return (0..n)
+      .map(|i| {
+        (0..digits)
+          .rev()
+          .map(|pos| chars[(i / k.pow(pos)) % k])
+          .collect()
+      })
+      .collect();
+  }
 
   // Maximize singles s subject to s + (k - s) * k >= n, 0 <= s <= k.
   // Equivalent: s * (1 - k) >= n - k*k → s <= (k*k - n) / (k - 1).
@@ -2657,6 +2728,20 @@ mod tests {
         }
       }
     }
+  }
+
+  #[test]
+  fn dense_grid_has_a_label_for_every_cell() {
+    let labels = build_hint_labels(2048, HINT_ALPHABET);
+    assert_eq!(labels.len(), 2048);
+    assert!(labels.iter().all(|l| l.len() == 3));
+    assert_eq!(
+      labels
+        .iter()
+        .collect::<std::collections::HashSet<_>>()
+        .len(),
+      labels.len()
+    );
   }
 
   #[test]

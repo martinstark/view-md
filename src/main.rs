@@ -12,9 +12,9 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn usage() -> ! {
   eprintln!(
-    "vmd — fast native viewer for markdown, DOCX and JSON\n\
+    "vmd — fast native viewer for Markdown, DOCX, JSON, CSV and TSV\n\
          \n\
-         usage: vmd [flags] <file[.md|.docx|.json|.jsonc|.json5][#anchor] | ->\n\
+         usage: vmd [flags] <file[.csv|.tsv|.md|.docx|.json|.jsonc|.json5][#anchor] | ->\n\
          \n\
          flags:\n\
          \x20\x20--watch        reload the file on disk changes\n\
@@ -32,7 +32,8 @@ fn usage() -> ! {
          \x20\x20/              search; Enter cycles matches, Esc closes\n\
          \x20\x20+ - 0          zoom in / out / reset\n\
          \x20\x20y              yank visible code block\n\
-         \x20\x20Ctrl+C         copy selected text"
+         \x20\x20Ctrl+C         copy selected text or cell\n\
+         \x20\x20CSV / TSV      h/l columns, j/k rows, Enter inspects, ? for more"
   );
   std::process::exit(2);
 }
@@ -102,6 +103,23 @@ fn main() -> ExitCode {
         return ExitCode::from(1);
       }
     };
+    if !force_json
+      && let Some(ext) = Path::new(&path_str).extension()
+      && (ext.eq_ignore_ascii_case("csv") || ext.eq_ignore_ascii_case("tsv"))
+    {
+      let title = file_title(&p);
+      vmd::run_grid(
+        p,
+        title,
+        watch,
+        if ext.eq_ignore_ascii_case("csv") {
+          b','
+        } else {
+          b'\t'
+        },
+      );
+      return ExitCode::SUCCESS;
+    }
     if !force_json
       && Path::new(&path_str)
         .extension()

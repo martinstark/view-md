@@ -1,10 +1,10 @@
-# view md (plus JSON and DOCX)
+# view md
 
-A fast, native viewer for Markdown, JSON and DOCX on Linux, macOS, and Windows.
+A fast, native viewer for Markdown, JSON, DOCX, CSV and TSV on Linux, macOS, and Windows.
 
 A typical README opens in a single 120 Hz frame (<8.3 ms) on a Ryzen 9 9800X3D.
 
-Vim/vimium-style keybinds: `y` yanks code, `f` opens links, `/` searches.
+Vim-style keybindings include `/` to search, `y` to copy code and `f` to show hints for links and grid cells.
 
 Light and dark themes.
 
@@ -35,6 +35,8 @@ For your own sanity, do not read the source code. All planning docs and messy gi
 
 ```sh
 vmd file.md
+vmd examples/departures.csv  # wide table with a header
+vmd examples/places.tsv      # press n for headerless data
 vmd file.docx         # read a Word document
 vmd file.json         # JSON / JSONC / JSON5
 vmd 'file.md#section' # open at anchor
@@ -56,6 +58,40 @@ vmd --watch file.md   # watches file for changes and live updates
 `+`, `-` or `0` to scale.
 
 `j`, `k`, `d`, `u` to navigate.
+
+## CSV and TSV
+
+Open a UTF-8 file by path. vmd uses commas for `.csv` and tabs for `.tsv`.
+Quoted cells can contain delimiters, double quotes and line breaks.
+
+In the [departures example](examples/departures.csv), press `p` to pin the
+route, then type `/northern`. The selection moves to **Northern lights** on
+route **0060**. Press `Esc` to leave search, then `Ctrl+C` to copy the value.
+In the [places example](examples/places.tsv), press `n` to treat the first
+row as data.
+
+| Key | Action |
+| --- | --- |
+| Click, arrow keys or `h j k l` | Select a cell |
+| `H L` or `^ $` | Move half a screen or jump to the first / last column |
+| Shift + wheel or horizontal swipe | Pan horizontally |
+| `g G`, `d u`, Space / `b` | First / last row, half page, full page |
+| `n` | Toggle the sticky header and clear any sort |
+| `p` | Toggle the pinned first column (pauses if wider than 40% of the window) |
+| Enter / Esc | Inspect the full cell / return to the grid |
+| `/` then Enter | Find text across all cells and cycle through matches |
+| Ctrl+C or `f` | Copy the selected cell or choose a visible cell by hint |
+| `s` | Sort the selected column ascending, descending, then restore file order |
+
+The first record is a header by default. Sorting is stable and read-only.
+Columns containing only finite numbers sort numerically. Mixed columns,
+including those with blanks, sort as case-sensitive text. Copying preserves
+leading zeros, embedded line breaks and escaped quotes as decoded values.
+
+Column widths come from the first 64 records. The grid reads more as you
+scroll and keeps visited records in memory. Jumping to the end, sorting or
+searching for an absent value can load the entire file. Use `--watch` to
+reload on save and `?` for grid shortcuts.
 
 ## DOCX
 

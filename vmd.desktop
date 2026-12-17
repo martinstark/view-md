@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=vmd
-Comment=Fast native viewer for markdown, DOCX and JSON
+Comment=Fast native viewer for Markdown, DOCX, JSON, CSV and TSV
 Exec=vmd %f
-MimeType=text/markdown;application/json;application/vnd.openxmlformats-officedocument.wordprocessingml.document;
+MimeType=text/markdown;text/csv;text/tab-separated-values;application/json;application/vnd.openxmlformats-officedocument.wordprocessingml.document;
 NoDisplay=true
 Terminal=false
 Categories=Utility;
