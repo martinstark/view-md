@@ -1,4 +1,4 @@
-# view doc (previously view md)
+# view md - the VERY FAST document viewer
 
 A fast, native viewer for Markdown, JSON, DOCX, CSV and TSV on Linux, macOS, and Windows.
 
