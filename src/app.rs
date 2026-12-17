@@ -678,18 +678,21 @@ impl App {
       self.handle_search_key(&key);
       return;
     }
-    // Hint mode: swallows all input except the alphabet, Esc,
-    // Backspace, and the two keys that cancel-and-open another modal
-    // (`?` for help, `/` for search). See `handle_hint_key` for the
-    // exact FSM. Lives above the help-visible check so a stray `?`
-    // typed into hint input doesn't first close the help overlay.
+    // Keep '?' available as query text during search. Opening help
+    // cancels hints so their labels never overlap the shortcut list.
+    if matches!(key.as_ref(), Key::Character("?") | Key::Named(NamedKey::F1)) {
+      self.hint = None;
+      self.help_visible = !self.help_visible;
+      self.request_redraw();
+      return;
+    }
     if self.hint.is_some() {
       self.handle_hint_key(&key);
       return;
     }
     if self.help_visible {
       match key.as_ref() {
-        Key::Character("?") | Key::Named(NamedKey::Escape) | Key::Character("q") => {
+        Key::Named(NamedKey::Escape) | Key::Character("q") => {
           self.help_visible = false;
           self.request_redraw();
         }
@@ -710,10 +713,6 @@ impl App {
           matches: Vec::new(),
           current: None,
         });
-        self.request_redraw();
-      }
-      Key::Character("?") => {
-        self.help_visible = true;
         self.request_redraw();
       }
       Key::Character("y") => self.yank_visible_code(),
@@ -1374,13 +1373,6 @@ impl App {
         {
           self.request_redraw();
         }
-      }
-      // `?` and `/` cancel hint mode and immediately open the
-      // corresponding overlay — explicit shortcut, not aborted input.
-      Key::Character("?") => {
-        self.hint = None;
-        self.help_visible = true;
-        self.request_redraw();
       }
       Key::Character("/") => {
         self.hint = None;

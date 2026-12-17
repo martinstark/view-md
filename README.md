@@ -47,7 +47,7 @@ vmd --trace file.md   # print timing breakdown
 vmd --watch file.md   # watches file for changes and live updates
 ```
 
-`?` to show keybinds.
+Press `?` or `F1` to toggle keyboard shortcuts. `Esc` closes the overlay.
 
 `f` to interact.
 
@@ -61,56 +61,15 @@ vmd --watch file.md   # watches file for changes and live updates
 
 ## CSV and TSV
 
-Open a UTF-8 file by path. vmd uses commas for `.csv` and tabs for `.tsv`.
-Quoted cells can contain delimiters, double quotes and line breaks.
+Move with the arrow keys or `hjkl`. Press `Enter` to inspect a cell, `Ctrl+C` to
+copy, and `s` to sort. Use `n` to toggle the header and `p` to pin the first column.
 
-In the [departures example](examples/departures.csv), press `p` to pin the
-route, then type `/northern`. The selection moves to **Northern lights** on
-route **0060**. Press `Esc` to leave search, then `Ctrl+C` to copy the value.
-In the [places example](examples/places.tsv), press `n` to treat the first
-row as data.
-
-| Key | Action |
-| --- | --- |
-| Click, arrow keys or `h j k l` | Select a cell |
-| `H L` or `^ $` | Move half a screen or jump to the first / last column |
-| Shift + wheel or horizontal swipe | Pan horizontally |
-| `g G`, `d u`, Space / `b` | First / last row, half page, full page |
-| `n` | Toggle the sticky header and clear any sort |
-| `p` | Toggle the pinned first column (pauses if wider than 40% of the window) |
-| Enter / Esc | Inspect the full cell / return to the grid |
-| `/` then Enter | Find text across all cells and cycle through matches |
-| Ctrl+C or `f` | Copy the selected cell or choose a visible cell by hint |
-| `s` | Sort the selected column ascending, descending, then restore file order |
-
-The first record is a header by default. Sorting is stable and read-only.
-Columns containing only finite numbers sort numerically. Mixed columns,
-including those with blanks, sort as case-sensitive text. Copying preserves
-leading zeros, embedded line breaks and escaped quotes as decoded values.
-
-Column widths come from the first 64 records. The grid reads more as you
-scroll and keeps visited records in memory. Jumping to the end, sorting or
-searching for an absent value can load the entire file. Use `--watch` to
-reload on save and `?` for grid shortcuts.
+Sorting, searching or jumping to the end can load the entire file into memory.
 
 ## DOCX
 
-Try `vmd examples/ferry.docx` or jump to a heading with
-`vmd 'examples/ferry.docx#on-foot'`. Use `vmd --watch report.docx` to reload
-on save. If a save is incomplete, vmd keeps the last readable version on screen.
-
-vmd reads the file directly and reflows body text to fit the window. It displays
-headings, bold, italics, strikethrough, basic lists, tables, web links and
-embedded PNG, JPEG, GIF and WebP images. Images use a temporary directory
-that vmd removes on normal exit.
-
-List numbering and table layout are approximate. The first row is styled as a
-header. Page layout, headers, footers, footnotes, charts, equations, encrypted
-documents and legacy `.doc` files are unsupported. Pass DOCX files by path.
-Standard input accepts Markdown and JSON only.
-
-Uncompressed limits are 32 MiB for document XML, 4 MiB each for styles,
-numbering and relationships, and 64 MiB total for supported embedded images.
+Word documents reflow to fit the window. Jump to a heading with
+`vmd 'examples/ferry.docx#on-foot'`. Legacy `.doc` files are unsupported.
 
 ## License
 

@@ -575,7 +575,8 @@ impl Painter {
         ("p", "pin / unpin first column"),
         ("s", "sort up / down / restore"),
         ("t   + / - / 0", "theme and zoom"),
-        ("?   q", "help / quit"),
+        ("? / F1", "toggle this help"),
+        ("q / Esc", "quit"),
       ]
     } else {
       &[
@@ -592,7 +593,7 @@ impl Painter {
         ("y", "yank visible code block"),
         ("/", "search; Enter cycles, Esc closes"),
         ("f", "hint mode (link / code / footnote)"),
-        ("?", "toggle this help"),
+        ("? / F1", "toggle this help"),
       ]
     };
     let scale = scale

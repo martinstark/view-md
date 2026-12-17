@@ -23,7 +23,7 @@ fn usage() -> ! {
          \x20\x20--trace        print timing breakdown (also: VMD_TRACE=1)\n\
          \x20\x20-h, --help     this message\n\
          \n\
-         keybinds (press ? in the app for the full list):\n\
+         keybinds (press ? or F1 in the app for the full list):\n\
          \x20\x20q / Esc        quit\n\
          \x20\x20t              toggle theme\n\
          \x20\x20j k d u f b    scroll line / half / full page\n\
@@ -33,7 +33,7 @@ fn usage() -> ! {
          \x20\x20+ - 0          zoom in / out / reset\n\
          \x20\x20y              yank visible code block\n\
          \x20\x20Ctrl+C         copy selected text or cell\n\
-         \x20\x20CSV / TSV      h/l columns, j/k rows, Enter inspects, ? for more"
+         \x20\x20CSV / TSV      h/l columns, j/k rows, Enter inspects, ? or F1 for more"
   );
   std::process::exit(2);
 }
