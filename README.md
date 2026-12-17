@@ -1,8 +1,10 @@
 # view md - the VERY FAST document viewer
 
-A fast, native viewer for Markdown, JSON, DOCX, CSV and TSV on Linux, macOS, and Windows.
+Open and read Markdown, JSON, DOCX, CSV or TSV in milliseconds. 
 
-A typical README opens in a single 120 Hz frame (<8.3 ms) on a Ryzen 9 9800X3D.
+Linux, macOS, and Windows.
+
+A typical README opens in a single 120 Hz frame (<8.3 ms) on a Ryzen 9 9800X3D under Wayland.
 
 Vim-style keybindings include `/` to search, `y` to copy code and `f` to show hints for links and grid cells.
 
